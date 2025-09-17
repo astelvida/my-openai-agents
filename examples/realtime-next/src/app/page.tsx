@@ -12,6 +12,7 @@ import {
   backgroundResult,
 } from '@openai/agents/realtime';
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { z } from 'zod';
 import { handleRefundRequest } from './server/backendAgent.action';
 import { getToken } from './server/token.action';
@@ -98,6 +99,7 @@ const guardrails: RealtimeOutputGuardrail[] = [
 ];
 
 export default function Home() {
+  const searchParams = useSearchParams();
   const session = useRef<RealtimeSession<any> | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -107,6 +109,32 @@ export default function Home() {
   const [events, setEvents] = useState<TransportEvent[]>([]);
   const [history, setHistory] = useState<RealtimeItem[]>([]);
   const [mcpTools, setMcpTools] = useState<string[]>([]);
+
+  // Config: enable continuous image capture and set FPS via env vars.
+  // - NEXT_PUBLIC_REALTIME_CONTINUOUS_IMAGES: '1' | 'true' to enable.
+  // - NEXT_PUBLIC_REALTIME_IMAGE_FPS: number (defaults to 1).
+  const envContinuous =
+    (process.env.NEXT_PUBLIC_REALTIME_CONTINUOUS_IMAGES ?? '').toLowerCase() ===
+      '1' ||
+    (process.env.NEXT_PUBLIC_REALTIME_CONTINUOUS_IMAGES ?? '').toLowerCase() ===
+      'true';
+  const qpContinuousRaw = searchParams.get('continuous');
+  const qpContinuous =
+    qpContinuousRaw !== null
+      ? qpContinuousRaw === '1' || qpContinuousRaw.toLowerCase() === 'true'
+      : undefined;
+  const continuousImagesEnabled =
+    qpContinuous !== undefined ? qpContinuous : envContinuous;
+
+  const envFps = Number(process.env.NEXT_PUBLIC_REALTIME_IMAGE_FPS ?? '1');
+  const qpFpsRaw = searchParams.get('fps');
+  const qpFps = qpFpsRaw !== null ? Number(qpFpsRaw) : undefined;
+  const continuousFps =
+    Number.isFinite(qpFps ?? NaN) && (qpFps as number) > 0
+      ? (qpFps as number)
+      : Number.isFinite(envFps) && envFps > 0
+        ? envFps
+        : 1;
 
   useEffect(() => {
     session.current = new RealtimeSession(agent, {
@@ -196,6 +224,10 @@ export default function Home() {
       <div className="fixed bottom-4 right-4 z-50">
         <CameraCapture
           disabled={!isConnected}
+          continuous={continuousImagesEnabled && isConnected}
+          fps={continuousFps}
+          showContinuousToggle
+          showFpsControl
           onCapture={(dataUrl) => {
             if (!session.current) return;
             session.current.addImage(dataUrl, { triggerResponse: false });
