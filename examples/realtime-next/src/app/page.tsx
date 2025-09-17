@@ -113,15 +113,17 @@ export default function Home() {
   // Config: enable continuous image capture and set FPS via env vars.
   // - NEXT_PUBLIC_REALTIME_CONTINUOUS_IMAGES: '1' | 'true' to enable.
   // - NEXT_PUBLIC_REALTIME_IMAGE_FPS: number (defaults to 1).
+  const envContinuousRaw = (
+    process.env.NEXT_PUBLIC_REALTIME_CONTINUOUS_IMAGES ?? ''
+  ).toLowerCase();
+  // Default TRUE; disable only if explicitly '0' or 'false'
   const envContinuous =
-    (process.env.NEXT_PUBLIC_REALTIME_CONTINUOUS_IMAGES ?? '').toLowerCase() ===
-      '1' ||
-    (process.env.NEXT_PUBLIC_REALTIME_CONTINUOUS_IMAGES ?? '').toLowerCase() ===
-      'true';
+    envContinuousRaw === '0' || envContinuousRaw === 'false' ? false : true;
+
   const qpContinuousRaw = searchParams.get('continuous');
   const qpContinuous =
     qpContinuousRaw !== null
-      ? qpContinuousRaw === '1' || qpContinuousRaw.toLowerCase() === 'true'
+      ? !(qpContinuousRaw === '0' || qpContinuousRaw.toLowerCase() === 'false')
       : undefined;
   const continuousImagesEnabled =
     qpContinuous !== undefined ? qpContinuous : envContinuous;
